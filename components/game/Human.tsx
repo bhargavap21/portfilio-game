@@ -14,7 +14,7 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
  *
  * Empty until the converted files are committed; callers fall back to the blocky Character.
  */
-export const HUMANS: string[] = ["ch31"];
+export const HUMANS: string[] = ["ch31", "ch01", "ch23", "ch33", "ch42"];
 const ANIMS = "/models/people/anims.glb";
 const url = (id: string) => `/models/people/${id}.glb`;
 
@@ -99,6 +99,7 @@ export default Human;
 
 export function preloadHumans() {
   if (!HUMANS.length) return;
+  // The player's body and the clips first; the crowd's bodies stream in as they appear.
   useGLTF.preload(ANIMS);
-  HUMANS.forEach((h) => useGLTF.preload(url(h)));
+  useGLTF.preload(url(HUMANS[0]));
 }
