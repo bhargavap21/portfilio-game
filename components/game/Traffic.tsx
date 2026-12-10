@@ -5,7 +5,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { mulberry32 } from "@/lib/rng";
-import { CHUNK } from "./shared";
+import { CHUNK, live } from "./shared";
 
 const SPAN = 8 * CHUNK; // cars loop over the central 8x8 blocks
 const COLORS = ["#d64545", "#2f6fd6", "#f2c94c", "#eeeeee", "#222222", "#27ae60", "#f2994a", "#7b61ff"];
@@ -39,10 +39,10 @@ function CarBody({ color }: { color: string }) {
 
 function MovingCar({ car }: { car: Car }) {
   const body = useRef<RapierRigidBody>(null);
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const b = body.current;
     if (!b) return;
-    const s = (((clock.elapsedTime * car.speed + car.phase) % SPAN) + SPAN) % SPAN - SPAN / 2;
+    const s = (((live.t * car.speed + car.phase) % SPAN) + SPAN) % SPAN - SPAN / 2;
     const along = s * car.dir;
     const lane = car.road - 2.5 * car.dir; // drive on the right
     if (car.axis === "z") {

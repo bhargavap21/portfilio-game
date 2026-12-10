@@ -9,8 +9,14 @@ export type Interactable = {
   z: number;
 };
 
+export type Overlay = "map" | "journal" | "help" | "pause" | null;
+
 type GameState = {
   started: boolean;
+  overlay: Overlay;
+  /** Fast-travel request, consumed by the player on its next frame. */
+  teleport: { x: number; z: number } | null;
+  camFar: boolean;
   nearby: Interactable | null;
   openRef: string | null;
   /** Throttled copy of the player's position, for HUD and streaming. */
@@ -18,6 +24,10 @@ type GameState = {
   chunk: [number, number];
   visited: string[];
   start: () => void;
+  setOverlay: (o: Overlay) => void;
+  travel: (x: number, z: number) => void;
+  clearTeleport: () => void;
+  toggleCam: () => void;
   setNearby: (i: Interactable | null) => void;
   open: (ref: string | null) => void;
   setPlayer: (p: GameState["player"]) => void;
@@ -27,14 +37,21 @@ type GameState = {
 
 export const useGame = create<GameState>((set) => ({
   started: false,
+  overlay: null,
+  teleport: null,
+  camFar: false,
   nearby: null,
   openRef: null,
   player: { x: 0, z: 10, yaw: 0, heading: 0 },
   chunk: [0, 0],
   visited: [],
   start: () => set({ started: true }),
+  setOverlay: (overlay) => set({ overlay, openRef: null }),
+  travel: (x, z) => set({ teleport: { x, z }, overlay: null, openRef: null }),
+  clearTeleport: () => set({ teleport: null }),
+  toggleCam: () => set((s) => ({ camFar: !s.camFar })),
   setNearby: (nearby) => set({ nearby }),
-  open: (openRef) => set({ openRef }),
+  open: (openRef) => set({ openRef, overlay: null }),
   setPlayer: (player) => set({ player }),
   setChunk: (chunk) => set({ chunk }),
   visit: (id) => set((s) => (s.visited.includes(id) ? s : { visited: [...s.visited, id] })),

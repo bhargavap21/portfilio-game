@@ -4,7 +4,7 @@ import Link from "next/link";
 import { profile, resolveRef, world } from "@/lib/content";
 import { useGame } from "@/lib/store";
 import Resume from "@/components/Resume";
-import { CHUNK } from "./shared";
+import { CHUNK, interactables } from "./shared";
 
 function Intro() {
   const start = useGame((s) => s.start);
@@ -25,7 +25,8 @@ function Intro() {
           <span className="key">A</span>
           <span className="key">S</span>
           <span className="key">D</span> move · <span className="key">Shift</span> run · <span className="key">Space</span> jump · mouse
-          to look · <span className="key">E</span> read
+          to look · <span className="key">E</span> read · <span className="key">M</span> map ·{" "}
+          <span className="key">H</span> all keys
           <br />
           <Link href="/resume">Or skip the game and read the plain resume →</Link>
         </p>
@@ -118,11 +119,191 @@ function Minimap() {
   );
 }
 
+export const SHORTCUTS: [string, string][] = [
+  ["W A S D", "Move"],
+  ["Shift", "Run"],
+  ["Space", "Jump"],
+  ["Mouse / ← →", "Look around"],
+  ["E", "Read the site you're standing at"],
+  ["M", "City map, click a site to travel there"],
+  ["J", "Journal: every site, visited or not"],
+  ["R", "Open the full resume"],
+  ["C", "Camera: close or wide"],
+  ["H", "This help"],
+  ["Esc", "Close, or pause"],
+];
+
+function Overlay({ title, children, wide = false }: { title: string; children: React.ReactNode; wide?: boolean }) {
+  const close = () => useGame.getState().setOverlay(null);
+  return (
+    <div className="panel-backdrop" onClick={close}>
+      <div className={`panel${wide ? " panel-wide" : ""}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="panel-head">
+          <span className="panel-kicker">{title}</span>
+          <button className="chip" onClick={close}>
+            Close <span className="key">Esc</span>
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Help() {
+  return (
+    <Overlay title="Controls">
+      <dl className="shortcuts">
+        {SHORTCUTS.map(([k, v]) => (
+          <div key={k}>
+            <dt>
+              {k.split(" ").map((p) => (
+                <span key={p} className="key">
+                  {p}
+                </span>
+              ))}
+            </dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Overlay>
+  );
+}
+
+/** Where to stand to read a site: its marker. */
+const doorOf = (poiId: string) => interactables.find((i) => i.id === poiId)!;
+
+function Journal() {
+  const visited = useGame((s) => s.visited);
+  const sections: [string, string][] = [
+    ["experience", "Work"],
+    ["projects", "Projects"],
+    ["leadership", "Leadership"],
+    ["education", "Education"],
+  ];
+  return (
+    <Overlay title="Journal">
+      <p className="meta">
+        {visited.filter((v) => v !== "home").length} of {world.pois.length} sites visited. Read here, or travel to one.
+      </p>
+      {sections.map(([key, label]) => {
+        const pois = world.pois.filter((p) => p.ref.startsWith(`${key}:`));
+        if (!pois.length) return null;
+        return (
+          <section key={key} className="journal-section">
+            <h3>{label}</h3>
+            {pois.map((p) => {
+              const e = resolveRef(p.ref);
+              const done = visited.includes(p.id);
+              const door = doorOf(p.id);
+              return (
+                <div key={p.id} className="journal-row">
+                  <span className="dot" style={{ background: p.color }} />
+                  <div className="journal-text">
+                    <strong>{e?.heading}</strong> {done && <span className="done">✓ visited</span>}
+                    <div className="meta">{[e?.subheading, e?.dates].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  <button className="chip" onClick={() => useGame.getState().open(p.ref)}>
+                    Read
+                  </button>
+                  <button className="chip" onClick={() => useGame.getState().travel(door.x, door.z + 3)}>
+                    Travel
+                  </button>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+    </Overlay>
+  );
+}
+
+function BigMap() {
+  const p = useGame((s) => s.player);
+  const visited = useGame((s) => s.visited);
+  const R = 5 * CHUNK; // shows ±240 m around the centre of the city
+  const size = 600;
+  const k = size / (2 * R);
+  const toX = (x: number) => (x + R) * k;
+  const toY = (z: number) => (z + R) * k;
+  const roads: number[] = [];
+  for (let i = -5; i < 5; i++) roads.push((i + 0.5) * CHUNK);
+  return (
+    <Overlay title="City map" wide>
+      <svg className="bigmap" viewBox={`0 0 ${size} ${size}`} aria-label="City map">
+        <rect width={size} height={size} fill="#22301f" />
+        {roads.map((r) => (
+          <g key={r}>
+            <line x1={toX(r)} x2={toX(r)} y1={0} y2={size} stroke="#45484f" strokeWidth={10 * k} />
+            <line y1={toY(r)} y2={toY(r)} x1={0} x2={size} stroke="#45484f" strokeWidth={10 * k} />
+          </g>
+        ))}
+        <g className="map-home" onClick={() => useGame.getState().travel(0, 12)}>
+          <rect x={toX(0) - 8} y={toY(0) - 8} width={16} height={16} fill="#ffb347" stroke="#000" strokeWidth={2} />
+          <text x={toX(0)} y={toY(0) + 24} textAnchor="middle">
+            Home
+          </text>
+        </g>
+        {world.pois.map((poi) => {
+          const x = toX(poi.position[0]);
+          const y = toY(poi.position[2]);
+          const door = doorOf(poi.id);
+          const done = visited.includes(poi.id);
+          return (
+            <g key={poi.id} className="map-poi" onClick={() => useGame.getState().travel(door.x, door.z + 3)}>
+              <circle cx={x} cy={y} r={11} fill={poi.color} stroke="#000" strokeWidth={2} />
+              {done && <path d={`M${x - 5} ${y} l3.5 4 l6.5 -8`} stroke="#fff" strokeWidth={2.4} fill="none" />}
+              <text x={x} y={y + 27} textAnchor="middle">
+                {poi.title}
+              </text>
+            </g>
+          );
+        })}
+        <g transform={`translate(${toX(p.x)} ${toY(p.z)}) rotate(${180 - (p.heading * 180) / Math.PI})`}>
+          <path d="M0 -11 L8 8 L0 4 L-8 8 Z" fill="#fff" stroke="#000" strokeWidth={2} />
+        </g>
+      </svg>
+      <p className="meta">Click a site or Home to travel there. North is up.</p>
+    </Overlay>
+  );
+}
+
+function Pause() {
+  const set = useGame((s) => s.setOverlay);
+  return (
+    <Overlay title="Paused">
+      <div className="pause-menu">
+        <button className="play" onClick={() => set(null)}>
+          Resume
+        </button>
+        <button className="chip" onClick={() => set("map")}>
+          Map <span className="key">M</span>
+        </button>
+        <button className="chip" onClick={() => set("journal")}>
+          Journal <span className="key">J</span>
+        </button>
+        <button className="chip" onClick={() => useGame.getState().open("resume")}>
+          Resume <span className="key">R</span>
+        </button>
+        <button className="chip" onClick={() => set("help")}>
+          Controls <span className="key">H</span>
+        </button>
+        <Link className="chip" href="/resume">
+          Plain resume page
+        </Link>
+      </div>
+    </Overlay>
+  );
+}
+
 export default function Hud() {
   const started = useGame((s) => s.started);
   const nearby = useGame((s) => s.nearby);
   const openRef = useGame((s) => s.openRef);
   const visited = useGame((s) => s.visited);
+  const overlay = useGame((s) => s.overlay);
   const total = world.pois.length;
 
   if (!started) return <Intro />;
@@ -145,18 +326,21 @@ export default function Hud() {
           Plain resume
         </Link>
       </div>
-      {nearby && !openRef && (
+      {nearby && !openRef && !overlay && (
         <div className="hud-prompt">
           Press <span className="key">E</span> to read {nearby.title}
         </div>
       )}
       <div className="hud-help">
-        WASD move · Shift run · Space jump · Mouse look · E read
-        <br />
-        Follow the light beams to each site
+        WASD move · Shift run · E read · <span className="key">M</span> map · <span className="key">J</span> journal ·{" "}
+        <span className="key">H</span> all keys
       </div>
       <Minimap />
       {openRef && <Panel refId={openRef} />}
+      {!openRef && overlay === "help" && <Help />}
+      {!openRef && overlay === "journal" && <Journal />}
+      {!openRef && overlay === "map" && <BigMap />}
+      {!openRef && overlay === "pause" && <Pause />}
     </div>
   );
 }

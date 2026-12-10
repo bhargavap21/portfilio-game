@@ -14,10 +14,10 @@ type Walker = { axis: "x" | "z"; line: number; dir: 1 | -1; speed: number; phase
 function Person({ w }: { w: Walker }) {
   const group = useRef<THREE.Group>(null);
   const rig = useRef<CharacterHandle>(null);
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const g = group.current;
     if (!g) return;
-    const t = clock.elapsedTime;
+    const t = live.t;
     const s = ((((t * w.speed + w.phase) % SPAN) + SPAN) % SPAN) - SPAN / 2;
     const along = s * w.dir;
     if (w.axis === "z") g.position.set(w.line, 0.11, along);

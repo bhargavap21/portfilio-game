@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, KeyboardControls, Lightformer, Sky, type KeyboardControlsEntry } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
-import { useGame } from "@/lib/store";
+import { useGame, type Overlay } from "@/lib/store";
 import City from "./City";
 import Home from "./Home";
 import Pois from "./Pois";
@@ -62,30 +62,76 @@ export default function Game() {
     [],
   );
 
-  // E to read what you're standing at, Esc to close.
+  // Shortcuts. Each overlay key toggles its overlay; Esc closes whatever is open, else pauses.
   useEffect(() => {
+    const toggle = (o: Overlay) => {
+      const s = useGame.getState();
+      s.setOverlay(s.overlay === o ? null : o);
+      if (o) document.exitPointerLock?.();
+    };
     const onKey = (e: KeyboardEvent) => {
       const s = useGame.getState();
-      if (!s.started) return;
-      if (e.code === "KeyE") {
-        if (s.openRef) s.open(null);
-        else if (s.nearby) {
-          s.visit(s.nearby.id);
-          s.open(s.nearby.ref);
-          document.exitPointerLock?.();
-        }
-      } else if (e.code === "Escape" && s.openRef) {
-        s.open(null);
+      if (!s.started || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      switch (e.code) {
+        case "KeyE":
+          if (s.openRef) s.open(null);
+          else if (s.nearby && !s.overlay) {
+            s.visit(s.nearby.id);
+            s.open(s.nearby.ref);
+            document.exitPointerLock?.();
+          }
+          break;
+        case "KeyR":
+          if (s.openRef === "resume") s.open(null);
+          else {
+            s.open("resume");
+            document.exitPointerLock?.();
+          }
+          break;
+        case "KeyM":
+          toggle("map");
+          break;
+        case "KeyJ":
+          toggle("journal");
+          break;
+        case "KeyH":
+        case "Slash":
+          toggle("help");
+          break;
+        case "KeyC":
+          s.toggleCam();
+          break;
+        case "Escape":
+          if (s.openRef) s.open(null);
+          else if (s.overlay) s.setOverlay(null);
+          else toggle("pause");
+          break;
       }
     };
+    // Switching tabs or windows pauses the game.
+    const onAway = () => {
+      const s = useGame.getState();
+      if (s.started && !s.overlay && !s.openRef) s.setOverlay("pause");
+    };
+    const onVis = () => document.hidden && onAway();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("blur", onAway);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", onAway);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
+
+  // The world stands still while the game is paused or you're reading.
+  const frozen = useGame((s) => s.overlay !== null || s.openRef !== null);
 
   return (
     <div className="game">
       <KeyboardControls map={keyMap}>
         <Canvas
+          frameloop={frozen ? "never" : "always"}
           shadows
           dpr={[1, 1.75]}
           camera={{ fov: 60, near: 0.1, far: 420, position: [0, 6, 22] }}
@@ -108,7 +154,7 @@ export default function Game() {
             <Lightformer form="rect" intensity={0.6} color="#ffe0c0" position={[40, 5, 30]} scale={[40, 8, 1]} />
           </Environment>
           <Suspense fallback={null}>
-            <Physics gravity={[0, -20, 0]} timeStep="vary">
+            <Physics gravity={[0, -20, 0]} timeStep="vary" paused={frozen}>
               <City />
               <Home />
               <Pois />

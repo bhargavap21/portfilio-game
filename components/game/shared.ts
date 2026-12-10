@@ -6,6 +6,8 @@ import type { Interactable } from "@/lib/store";
 export const live = {
   pos: new THREE.Vector3(...(world.spawn as [number, number, number])),
   yaw: 0,
+  /** Game time in seconds: stops while paused, so cars and people don't jump on resume. */
+  t: 0,
 };
 
 export const CHUNK = world.chunkSize;

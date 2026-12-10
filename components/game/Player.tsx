@@ -53,7 +53,7 @@ export default function Player() {
     };
     const onDown = () => {
       const s = useGame.getState();
-      if (!s.started || s.openRef) return;
+      if (!s.started || s.openRef || s.overlay) return;
       dragging = true;
       el.requestPointerLock?.()?.catch?.(() => {});
     };
@@ -76,9 +76,16 @@ export default function Player() {
     const b = body.current;
     if (!b) return;
     dt = Math.min(dt, 0.05);
+    live.t += dt;
     const keys = getKeys();
-    const { started, openRef } = useGame.getState();
-    const canMove = started && !openRef;
+    const { started, openRef, overlay, teleport, camFar } = useGame.getState();
+    const canMove = started && !openRef && !overlay;
+    if (teleport) {
+      b.setTranslation({ x: teleport.x, y: 2, z: teleport.z }, true);
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      yaw.current = 0;
+      useGame.getState().clearTeleport();
+    }
 
     // Arrow keys also turn the camera, for trackpads.
     if (canMove) {
@@ -143,9 +150,10 @@ export default function Player() {
     // Third-person camera, pulled in when a wall is between it and the player.
     head.set(p.x, p.y + 1.1, p.z);
     dir.set(Math.sin(yaw.current) * Math.cos(pitch.current), Math.sin(pitch.current), Math.cos(yaw.current) * Math.cos(pitch.current));
-    let dist = CAM_DIST;
+    const camWant = camFar ? CAM_DIST * 1.9 : CAM_DIST;
+    let dist = camWant;
     const camRay = new rapier.Ray({ x: head.x, y: head.y, z: head.z }, { x: dir.x, y: dir.y, z: dir.z });
-    const camHit = physics.castRay(camRay, CAM_DIST, true, undefined, undefined, undefined, b);
+    const camHit = physics.castRay(camRay, camWant, true, undefined, undefined, undefined, b);
     if (camHit) {
       const toi = (camHit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (camHit as unknown as { toi: number }).toi;
       dist = Math.max(1.2, toi - 0.3);

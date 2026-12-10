@@ -128,3 +128,22 @@ a { color: var(--accent-2); }
   font-family: var(--display); text-transform: uppercase; font-size: 13px; letter-spacing: .05em; white-space: nowrap;
   color: #fff; text-shadow: 0 2px 0 #000, 0 0 8px rgba(0,0,0,.7); pointer-events: none; user-select: none;
 }
+
+.panel-wide { width: min(760px, 94vw); }
+.shortcuts { margin: 12px 0 0; }
+.shortcuts div { display: grid; grid-template-columns: 170px 1fr; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.shortcuts dt .key { margin-left: 0; margin-right: 6px; }
+.shortcuts dd { margin: 0; }
+.journal-section h3 { font-family: var(--display); text-transform: uppercase; letter-spacing: .1em; font-size: .8rem; color: var(--accent-2); margin: 18px 0 6px; }
+.journal-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.journal-row .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid #000; }
+.journal-text { flex: 1; min-width: 0; }
+.journal-text .done { color: #7bd88f; font-size: .8rem; margin-left: 6px; }
+.bigmap { width: 100%; max-height: 66vh; border-radius: 10px; margin: 10px auto 0; display: block; }
+.bigmap text { fill: #fff; font: 700 12px var(--font); paint-order: stroke; stroke: #000; stroke-width: 3px; pointer-events: none; }
+.map-poi, .map-home { cursor: pointer; }
+.map-poi:hover circle, .map-home:hover rect { stroke: #fff; }
+.pause-menu { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 14px; }
+.pause-menu .chip { text-align: center; padding: 11px; font-size: .95rem; }
+.pause-menu .play { margin-top: 0; }
+.hud-help .key { font-size: .75em; }
