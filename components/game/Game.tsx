@@ -10,6 +10,7 @@ import Home from "./Home";
 import Pois from "./Pois";
 import Player from "./Player";
 import Traffic from "./Traffic";
+import Pedestrians from "./Pedestrians";
 import Hud from "./Hud";
 import { live } from "./shared";
 import Effects from "./Effects";
@@ -112,6 +113,7 @@ export default function Game() {
               <Home />
               <Pois />
               <Traffic />
+              <Pedestrians />
               <Player />
             </Physics>
           </Suspense>
