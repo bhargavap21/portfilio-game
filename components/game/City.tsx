@@ -7,7 +7,7 @@ import { hash2, mulberry32 } from "@/lib/rng";
 import { world } from "@/lib/content";
 import { useGame } from "@/lib/store";
 import { BLOCK, CHUNK, ROAD, chunkOf, live, reservedChunks } from "./shared";
-import { dashTexture, windowGlowTexture, windowTexture } from "./textures";
+import { dashTexture, surfaceTexture, windowGlowTexture, windowTexture } from "./textures";
 
 /* ---------- Deterministic chunk layout ---------- */
 
@@ -70,9 +70,16 @@ function useMaterials() {
         new THREE.MeshStandardMaterial({ color: c, map, emissiveMap, emissive: "#ffb066", emissiveIntensity: 0.18, roughness: 0.85 }),
     );
     const roof = new THREE.MeshStandardMaterial({ color: "#3b3f47", roughness: 1 });
-    const asphalt = new THREE.MeshStandardMaterial({ color: "#3a3c41", roughness: 0.95 });
-    const sidewalk = new THREE.MeshStandardMaterial({ color: "#9a968d", roughness: 1 });
-    const grass = new THREE.MeshStandardMaterial({ color: "#4f7a3a", roughness: 1 });
+    // One texture tile per chunk; ground uses world-scale UVs via the repeat.
+    const tile = (kind: "asphalt" | "paving" | "grass", rep: number) => {
+      const t = surfaceTexture(kind).clone();
+      t.repeat.set(rep, rep);
+      t.needsUpdate = true;
+      return t;
+    };
+    const asphalt = new THREE.MeshStandardMaterial({ map: tile("asphalt", 6), roughness: 0.95 });
+    const sidewalk = new THREE.MeshStandardMaterial({ map: tile("paving", 12), roughness: 1 });
+    const grass = new THREE.MeshStandardMaterial({ map: tile("grass", 8), roughness: 1 });
     const dash = new THREE.MeshStandardMaterial({ map: dashTexture(), transparent: true, roughness: 1, depthWrite: false });
     const trunk = new THREE.MeshStandardMaterial({ color: "#5a3d2b" });
     const leaves = new THREE.MeshStandardMaterial({ color: "#3e6b35", flatShading: true });

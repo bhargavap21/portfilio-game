@@ -12,6 +12,10 @@ import Player from "./Player";
 import Traffic from "./Traffic";
 import Hud from "./Hud";
 import { live } from "./shared";
+import Effects from "./Effects";
+
+/** `?q=low` skips post-processing for slow machines. */
+const LOW = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("q") === "low";
 
 const SUN = new THREE.Vector3(-0.6, 0.22, -0.75).normalize();
 
@@ -84,9 +88,10 @@ export default function Game() {
           shadows
           dpr={[1, 1.75]}
           camera={{ fov: 60, near: 0.1, far: 420, position: [0, 6, 22] }}
-          gl={{ antialias: true, powerPreference: "high-performance" }}
+          gl={{ antialias: LOW, powerPreference: "high-performance", stencil: false }}
           onCreated={({ gl, scene }) => {
-            gl.toneMapping = THREE.ACESFilmicToneMapping;
+            // With post-processing on, tone mapping happens in the last effect instead.
+            gl.toneMapping = LOW ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
             gl.toneMappingExposure = 0.95;
             scene.fog = new THREE.Fog("#e9c2a0", 70, 175);
           }}
@@ -110,6 +115,7 @@ export default function Game() {
               <Player />
             </Physics>
           </Suspense>
+          {!LOW && <Effects />}
         </Canvas>
       </KeyboardControls>
       <Hud />
