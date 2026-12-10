@@ -1,0 +1,37 @@
+import * as THREE from "three";
+import { world, resolveRef } from "@/lib/content";
+import type { Interactable } from "@/lib/store";
+
+/** Live player state, written every frame by Player and read by anything that streams or reacts. */
+export const live = {
+  pos: new THREE.Vector3(...(world.spawn as [number, number, number])),
+  yaw: 0,
+};
+
+export const CHUNK = world.chunkSize;
+export const ROAD = 10; // road width between blocks
+export const BLOCK = CHUNK - ROAD; // buildable block inside a chunk
+
+export const chunkOf = (x: number, z: number): [number, number] => [Math.round(x / CHUNK), Math.round(z / CHUNK)];
+
+/** The entrance marker sits in front of each POI building, on its +z side. */
+export const POI_DOOR_OFFSET = 14;
+
+export const DESK: Interactable = { id: "home", title: "the resume on your desk", ref: "resume", x: -3, z: -1.6 };
+
+export const interactables: Interactable[] = [
+  DESK,
+  ...world.pois.map((p) => ({
+    id: p.id,
+    title: resolveRef(p.ref)?.heading ?? p.title,
+    ref: p.ref,
+    x: p.position[0],
+    z: p.position[2] + POI_DOOR_OFFSET,
+  })),
+];
+
+/** Chunks that hold a hand-placed site keep a park instead of procedural buildings. */
+export const reservedChunks = new Set<string>([
+  "0,0",
+  ...world.pois.map((p) => chunkOf(p.position[0], p.position[2]).join(",")),
+]);
