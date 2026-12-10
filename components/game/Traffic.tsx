@@ -1,5 +1,7 @@
 "use client";
 import { useMemo, useRef } from "react";
+import * as THREE from "three";
+import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { mulberry32 } from "@/lib/rng";
@@ -10,35 +12,29 @@ const COLORS = ["#d64545", "#2f6fd6", "#f2c94c", "#eeeeee", "#222222", "#27ae60"
 
 type Car = { axis: "x" | "z"; road: number; dir: 1 | -1; speed: number; phase: number; color: string };
 
+/** The car from blender/props.py, with its own paint colour. */
 function CarBody({ color }: { color: string }) {
-  return (
-    <group>
-      <mesh position-y={0.55} castShadow>
-        <boxGeometry args={[1.9, 0.7, 4.2]} />
-        <meshStandardMaterial color={color} metalness={0.4} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 1.15, -0.2]} castShadow>
-        <boxGeometry args={[1.7, 0.6, 2.2]} />
-        <meshStandardMaterial color="#1b2330" metalness={0.6} roughness={0.1} />
-      </mesh>
-      {[-1, 1].flatMap((sx) =>
-        [-1.35, 1.35].map((z) => (
-          <mesh key={`${sx}${z}`} position={[sx * 0.95, 0.35, z]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.35, 0.35, 0.3, 12]} />
-            <meshStandardMaterial color="#111" />
-          </mesh>
-        )),
-      )}
-      <mesh position={[0, 0.6, 2.11]}>
-        <boxGeometry args={[1.5, 0.15, 0.02]} />
-        <meshBasicMaterial color="#fff6d0" toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0.6, -2.11]}>
-        <boxGeometry args={[1.5, 0.15, 0.02]} />
-        <meshBasicMaterial color="#ff3030" toneMapped={false} />
-      </mesh>
-    </group>
-  );
+  const { scene } = useGLTF("/models/props.glb");
+  const car = useMemo(() => {
+    const src = scene.getObjectByName("Car")!;
+    const c = src.clone(true);
+    c.position.set(0, 0, 0);
+    const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.25 });
+    c.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      if (o.name.startsWith("CarPaint")) m.material = paint;
+      if (o.name.startsWith("Headlight") || o.name.startsWith("Taillight")) {
+        const mat = (m.material as THREE.MeshStandardMaterial).clone();
+        mat.toneMapped = false;
+        m.material = mat;
+        m.castShadow = false;
+      }
+    });
+    return c;
+  }, [scene, color]);
+  return <primitive object={car} />;
 }
 
 function MovingCar({ car }: { car: Car }) {

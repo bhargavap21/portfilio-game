@@ -35,3 +35,6 @@ export const reservedChunks = new Set<string>([
   "0,0",
   ...world.pois.map((p) => chunkOf(p.position[0], p.position[2]).join(",")),
 ]);
+
+// Handy in the browser console, and for automated playtests.
+if (typeof window !== "undefined") (window as unknown as { __game: typeof live }).__game = live;

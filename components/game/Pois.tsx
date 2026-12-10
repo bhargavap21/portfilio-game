@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { buildingGeometry, useFacadeTextures } from "./City";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
@@ -21,7 +22,20 @@ function Mat({ color, glass = false, glow = 0 }: { color: string; glass?: boolea
   );
 }
 
+/** Large blocks get a baked Blender facade at real scale; trim pieces stay plain. */
 function Box({ p, s, color, glass, glow }: { p: [number, number, number]; s: [number, number, number]; color: string; glass?: boolean; glow?: number }) {
+  const tex = useFacadeTextures();
+  const facade = !glow && s[1] >= 6 && Math.min(s[0], s[2]) >= 6;
+  const mat = useMemo(() => {
+    if (!facade) return null;
+    const t = tex[glass ? 3 : 1];
+    const m = new THREE.MeshStandardMaterial({ color, ...t, roughness: 1, metalness: glass ? 0.35 : 0, emissive: "#ffd39a", emissiveIntensity: 0.9 });
+    const roof = new THREE.MeshStandardMaterial({ color: "#3b3f47", roughness: 1 });
+    return [m, m, roof, roof, m, m];
+  }, [facade, tex, glass, color]);
+  if (mat) {
+    return <mesh position={p} geometry={buildingGeometry(s[0], s[1], s[2])} material={mat} castShadow receiveShadow />;
+  }
   return (
     <mesh position={p} castShadow receiveShadow>
       <boxGeometry args={s} />
@@ -37,7 +51,7 @@ function Building({ poi }: { poi: Poi }) {
     case "tower":
       return (
         <>
-          <Box p={[0, 30, 0]} s={[16, 60, 16]} color="#4a6a96" glass />
+          <Box p={[0, 30, 0]} s={[16, 60, 16]} color="#9fb8dc" glass />
           <Box p={[0, 3, 8.2]} s={[10, 6, 0.4]} color={c} glow={0.6} />
           <Box p={[0, 61, 0]} s={[10, 2, 10]} color={c} glow={0.8} />
         </>
@@ -46,7 +60,7 @@ function Building({ poi }: { poi: Poi }) {
       return (
         <>
           <Box p={[0, 12, 0]} s={[22, 24, 20]} color="#e9eef2" />
-          <Box p={[0, 12, 10.1]} s={[18, 20, 0.3]} color="#5d8a72" glass />
+          <Box p={[0, 12, 10.1]} s={[18, 20, 0.3]} color="#a9d4bd" glass />
           <mesh position={[0, 29, 0]} rotation-x={Math.PI / 2}>
             <torusGeometry args={[4, 0.8, 16, 48]} />
             <Mat color={c} glow={0.9} />
@@ -112,7 +126,7 @@ function Building({ poi }: { poi: Poi }) {
     case "showroom":
       return (
         <>
-          <Box p={[0, 5, 0]} s={[22, 10, 16]} color="#6a7488" glass />
+          <Box p={[0, 5, 0]} s={[22, 10, 16]} color="#c2cad8" glass />
           {/* Oversized keycaps on the roof, a nod to the configurator */}
           {Array.from({ length: 8 }).map((_, i) => (
             <Box key={i} p={[-8.75 + i * 2.5, 11, (i % 2) * 2.5 - 1]} s={[2, 1.4, 2]} color={i % 3 ? "#f4f1ea" : c} glow={i % 3 ? 0 : 0.5} />
