@@ -29,6 +29,20 @@ function spawnPoint(): [number, number, number] {
 }
 const spawn = spawnPoint();
 
+/** Raw mouse input where supported: no OS acceleration, which is where most jumps come from. */
+function lockPointer(el: HTMLElement) {
+  type Lock = (o?: { unadjustedMovement?: boolean }) => Promise<void> | void;
+  const lock = el.requestPointerLock?.bind(el) as Lock | undefined;
+  if (!lock) return;
+  const plain = () => Promise.resolve(lock()).catch(() => {});
+  try {
+    const r = lock({ unadjustedMovement: true });
+    if (r && typeof r.catch === "function") r.catch(plain);
+  } catch {
+    plain();
+  }
+}
+
 export default function Player() {
   const body = useRef<RapierRigidBody>(null);
   const model = useRef<THREE.Group>(null);
@@ -52,6 +66,11 @@ export default function Player() {
     let dragging = false;
     const onMove = (e: MouseEvent) => {
       if (document.pointerLockElement !== el && !dragging) return;
+      // Browsers sometimes report one huge movement while the pointer is locked (Chrome does it
+      // on lock, on focus changes and at random on some mice). Taken at face value it spins the
+      // camera half a turn in a frame, and since WASD follows the camera you "teleport" sideways
+      // or back the way you came. No real flick moves this far in one event, so drop it.
+      if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
       yaw.current -= e.movementX * 0.0028;
       pitch.current = THREE.MathUtils.clamp(pitch.current + e.movementY * 0.0022, -0.15, 1.2);
     };
@@ -59,7 +78,7 @@ export default function Player() {
       const s = useGame.getState();
       if (!s.started || s.openRef || s.overlay) return;
       dragging = true;
-      el.requestPointerLock?.()?.catch?.(() => {});
+      lockPointer(el);
     };
     const onUp = () => (dragging = false);
     el.addEventListener("mousedown", onDown);
