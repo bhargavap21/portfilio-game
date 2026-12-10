@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
@@ -8,6 +8,7 @@ import { world } from "@/lib/content";
 import { useGame } from "@/lib/store";
 import { POI_DOOR_OFFSET, interactables, live } from "./shared";
 import Character, { PLAYER_LOOK, type CharacterHandle } from "./Character";
+import Human, { HUMANS, type HumanHandle } from "./Human";
 
 const WALK = 5.5;
 const RUN = 11;
@@ -30,6 +31,7 @@ export default function Player() {
   const body = useRef<RapierRigidBody>(null);
   const model = useRef<THREE.Group>(null);
   const rig = useRef<CharacterHandle>(null);
+  const human = useRef<HumanHandle>(null);
   const stride = useRef(0);
   const moveAmt = useRef(0);
   const [, getKeys] = useKeyboardControls();
@@ -142,6 +144,7 @@ export default function Player() {
       // One full stride per ~1.6 m walked, so feet don't skate.
       stride.current += Math.hypot(vx, vz) * dt * 1.9;
       rig.current?.pose(stride.current, moveAmt.current, state.clock.elapsedTime);
+      human.current?.update(dt, moving ? Math.hypot(vx, vz) : 0);
     }
 
     live.pos.set(p.x, p.y, p.z);
@@ -196,7 +199,13 @@ export default function Player() {
     >
       <CapsuleCollider args={[0.5, 0.4]} />
       <group ref={model} position-y={-0.9} rotation-y={Math.PI}>
-        <Character ref={rig} look={PLAYER_LOOK} />
+        {HUMANS.length ? (
+          <Suspense fallback={<Character ref={rig} look={PLAYER_LOOK} />}>
+            <Human ref={human} id={HUMANS[0]} />
+          </Suspense>
+        ) : (
+          <Character ref={rig} look={PLAYER_LOOK} />
+        )}
       </group>
     </RigidBody>
   );
