@@ -14,7 +14,7 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
  *
  * Empty until the converted files are committed; callers fall back to the blocky Character.
  */
-export const HUMANS: string[] = [];
+export const HUMANS: string[] = ["ch31"];
 const ANIMS = "/models/people/anims.glb";
 const url = (id: string) => `/models/people/${id}.glb`;
 
@@ -37,6 +37,15 @@ const Human = forwardRef<HumanHandle, { id: string }>(function Human({ id }, ref
       if (m.isSkinnedMesh) {
         m.castShadow = true;
         m.frustumCulled = false; // the bind-pose bounds don't follow the animation
+        // Hair cards come in alpha-blended, which sorts badly against the head; cut them out instead.
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        mats.forEach((mt) => {
+          if (mt.transparent) {
+            mt.transparent = false;
+            mt.alphaTest = 0.5;
+            mt.depthWrite = true;
+          }
+        });
       }
     });
     return c;

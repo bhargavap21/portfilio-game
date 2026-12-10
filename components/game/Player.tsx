@@ -8,7 +8,9 @@ import { world } from "@/lib/content";
 import { useGame } from "@/lib/store";
 import { POI_DOOR_OFFSET, interactables, live } from "./shared";
 import Character, { PLAYER_LOOK, type CharacterHandle } from "./Character";
-import Human, { HUMANS, type HumanHandle } from "./Human";
+import Human, { HUMANS, preloadHumans, type HumanHandle } from "./Human";
+
+preloadHumans();
 
 const WALK = 5.5;
 const RUN = 11;
