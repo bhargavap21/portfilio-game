@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
@@ -7,6 +7,10 @@ import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from "@re
 import { world } from "@/lib/content";
 import { useGame } from "@/lib/store";
 import { POI_DOOR_OFFSET, interactables, live } from "./shared";
+import Character, { PLAYER_LOOK, type CharacterHandle } from "./Character";
+import Human, { HUMANS, preloadHumans, type HumanHandle } from "./Human";
+
+preloadHumans();
 
 const WALK = 5.5;
 const RUN = 11;
@@ -28,7 +32,10 @@ const spawn = spawnPoint();
 export default function Player() {
   const body = useRef<RapierRigidBody>(null);
   const model = useRef<THREE.Group>(null);
-  const legs = useRef<THREE.Group[]>([]);
+  const rig = useRef<CharacterHandle>(null);
+  const human = useRef<HumanHandle>(null);
+  const stride = useRef(0);
+  const moveAmt = useRef(0);
   const [, getKeys] = useKeyboardControls();
   const { rapier, world: physics } = useRapier();
   const { camera, gl } = useThree();
@@ -50,7 +57,7 @@ export default function Player() {
     };
     const onDown = () => {
       const s = useGame.getState();
-      if (!s.started || s.openRef) return;
+      if (!s.started || s.openRef || s.overlay) return;
       dragging = true;
       el.requestPointerLock?.()?.catch?.(() => {});
     };
@@ -73,9 +80,16 @@ export default function Player() {
     const b = body.current;
     if (!b) return;
     dt = Math.min(dt, 0.05);
+    live.t += dt;
     const keys = getKeys();
-    const { started, openRef } = useGame.getState();
-    const canMove = started && !openRef;
+    const { started, openRef, overlay, teleport, camFar } = useGame.getState();
+    const canMove = started && !openRef && !overlay;
+    if (teleport) {
+      b.setTranslation({ x: teleport.x, y: 2, z: teleport.z }, true);
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      yaw.current = 0;
+      useGame.getState().clearTeleport();
+    }
 
     // Arrow keys also turn the camera, for trackpads.
     if (canMove) {
@@ -127,11 +141,12 @@ export default function Player() {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       model.current.rotation.y = cur + d * Math.min(1, dt * 12);
       const moving = len > 0 && grounded;
-      const t = state.clock.elapsedTime * (keys.sprint ? 14 : 9);
-      legs.current.forEach((leg, i) => {
-        const target = moving ? Math.sin(t + i * Math.PI) * 0.7 : 0;
-        leg.rotation.x += (target - leg.rotation.x) * Math.min(1, dt * 15);
-      });
+      const target = moving ? (keys.sprint ? 1 : 0.75) : 0;
+      moveAmt.current += (target - moveAmt.current) * Math.min(1, dt * 10);
+      // One full stride per ~1.6 m walked, so feet don't skate.
+      stride.current += Math.hypot(vx, vz) * dt * 1.9;
+      rig.current?.pose(stride.current, moveAmt.current, state.clock.elapsedTime);
+      human.current?.update(dt, moving ? Math.hypot(vx, vz) : 0);
     }
 
     live.pos.set(p.x, p.y, p.z);
@@ -140,9 +155,10 @@ export default function Player() {
     // Third-person camera, pulled in when a wall is between it and the player.
     head.set(p.x, p.y + 1.1, p.z);
     dir.set(Math.sin(yaw.current) * Math.cos(pitch.current), Math.sin(pitch.current), Math.cos(yaw.current) * Math.cos(pitch.current));
-    let dist = CAM_DIST;
+    const camWant = camFar ? CAM_DIST * 1.9 : CAM_DIST;
+    let dist = camWant;
     const camRay = new rapier.Ray({ x: head.x, y: head.y, z: head.z }, { x: dir.x, y: dir.y, z: dir.z });
-    const camHit = physics.castRay(camRay, CAM_DIST, true, undefined, undefined, undefined, b);
+    const camHit = physics.castRay(camRay, camWant, true, undefined, undefined, undefined, b);
     if (camHit) {
       const toi = (camHit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (camHit as unknown as { toi: number }).toi;
       dist = Math.max(1.2, toi - 0.3);
@@ -185,34 +201,13 @@ export default function Player() {
     >
       <CapsuleCollider args={[0.5, 0.4]} />
       <group ref={model} position-y={-0.9} rotation-y={Math.PI}>
-        {/* Torso */}
-        <mesh position-y={1.25} castShadow>
-          <capsuleGeometry args={[0.32, 0.55, 4, 10]} />
-          <meshStandardMaterial color="#ff4f8b" />
-        </mesh>
-        {/* Head */}
-        <mesh position-y={1.95} castShadow>
-          <sphereGeometry args={[0.24, 16, 12]} />
-          <meshStandardMaterial color="#c68b59" />
-        </mesh>
-        <mesh position={[0, 2.08, -0.02]} castShadow>
-          <sphereGeometry args={[0.25, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshStandardMaterial color="#1d1a18" />
-        </mesh>
-        {/* Shades */}
-        <mesh position={[0, 1.98, 0.2]}>
-          <boxGeometry args={[0.34, 0.07, 0.06]} />
-          <meshStandardMaterial color="#111" metalness={0.6} roughness={0.2} />
-        </mesh>
-        {/* Legs */}
-        {[-0.14, 0.14].map((x, i) => (
-          <group key={x} position={[x, 0.85, 0]} ref={(g) => void (g && (legs.current[i] = g))}>
-            <mesh position-y={-0.42} castShadow>
-              <boxGeometry args={[0.18, 0.85, 0.2]} />
-              <meshStandardMaterial color="#26324a" />
-            </mesh>
-          </group>
-        ))}
+        {HUMANS.length ? (
+          <Suspense fallback={<Character ref={rig} look={PLAYER_LOOK} />}>
+            <Human ref={human} id={HUMANS[0]} />
+          </Suspense>
+        ) : (
+          <Character ref={rig} look={PLAYER_LOOK} />
+        )}
       </group>
     </RigidBody>
   );

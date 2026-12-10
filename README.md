@@ -40,3 +40,24 @@ npm run build
 
 Import the GitHub repo in Vercel (framework: Next.js, no settings needed). Every pull request then gets
 its own preview URL.
+
+## Art pipeline (Blender)
+
+All 3D art is made by scripts in `blender/`, with procedural materials (no downloaded textures), so
+every asset is ours and can be rebuilt or changed in code. They run on Blender's Python, headless:
+
+```bash
+python -m venv .bpy && .bpy/bin/pip install bpy   # Blender 5.x as a Python module
+.bpy/bin/python -I blender/facades.py   # public/textures/facade/*: 4 facade styles, baked
+.bpy/bin/python -I blender/house.py     # public/models/home.glb: house + furnished room
+.bpy/bin/python -I blender/props.py     # public/models/props.glb: lamps, benches, trees, car...
+```
+
+- **Facades** are a 12 m × 14 m wall section modelled in 3D (recessed windows, frames, sills, bands),
+  baked to albedo with ambient occlusion, a normal map from the real relief, roughness, and a lit-window
+  mask. The game maps them at world scale onto every building box, so towers get depth for free.
+- **Models** join their parts, unwrap, and bake colour, AO and roughness into one atlas per asset, so
+  the house is one draw call. Anything the game changes at runtime (roof, glass, screen, car paint,
+  lights) stays a separate named node.
+- Props are drawn with instancing: one draw call per part across the whole visible city.
+- You can open any script in desktop Blender (Scripting tab → Run) to see and tweak the scene.

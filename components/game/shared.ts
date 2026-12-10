@@ -6,6 +6,8 @@ import type { Interactable } from "@/lib/store";
 export const live = {
   pos: new THREE.Vector3(...(world.spawn as [number, number, number])),
   yaw: 0,
+  /** Game time in seconds: stops while paused, so cars and people don't jump on resume. */
+  t: 0,
 };
 
 export const CHUNK = world.chunkSize;
@@ -35,3 +37,6 @@ export const reservedChunks = new Set<string>([
   "0,0",
   ...world.pois.map((p) => chunkOf(p.position[0], p.position[2]).join(",")),
 ]);
+
+// Handy in the browser console, and for automated playtests.
+if (typeof window !== "undefined") (window as unknown as { __game: typeof live }).__game = live;
